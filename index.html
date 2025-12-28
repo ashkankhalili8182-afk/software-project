@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Beet Club</title>
+
+  <!-- Material Icons (Outlined) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+
+<body>
+  <div class="app">
+    <!-- Sidebar (Right) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand__logo">B</div>
+        <div class="brand__name">Beet Club</div>
+      </div>
+
+      <div class="auth">
+        <button id="openAuthBtn" class="btn btn--ghost">ورود / ثبت‌نام</button>
+
+        <div id="userBadge" class="user-badge hidden">
+          <span id="userName"></span>
+          <button id="logoutBtn" class="btn btn--mini">خروج</button>
+        </div>
+      </div>
+
+      <nav class="nav" id="sidebarNav">
+        <div class="nav__title">Music</div>
+
+        <a class="nav__item" href="#home" data-route="home">
+          <span class="nav__icon material-symbols-outlined">home</span>
+          <span class="nav__text">خانه</span>
+        </a>
+
+        <a class="nav__item" href="#trending" data-route="trending">
+          <span class="nav__icon material-symbols-outlined">local_fire_department</span>
+          <span class="nav__text">ترندینگ</span>
+        </a>
+
+        <a class="nav__item" href="#new" data-route="new">
+          <span class="nav__icon material-symbols-outlined">schedule</span>
+          <span class="nav__text">جدید</span>
+        </a>
+
+        <a class="nav__item" href="#artists" data-route="artists">
+          <span class="nav__icon material-symbols-outlined">person</span>
+          <span class="nav__text">هنرمندان</span>
+        </a>
+
+        <a class="nav__item" href="#videos" data-route="videos">
+          <span class="nav__icon material-symbols-outlined">smart_display</span>
+          <span class="nav__text">ویدیوها</span>
+        </a>
+
+        <a class="nav__item" href="#playlists" data-route="playlists">
+          <span class="nav__icon material-symbols-outlined">queue_music</span>
+          <span class="nav__text">پلی‌لیست‌ها</span>
+        </a>
+
+        <a class="nav__item" href="#charts" data-route="charts">
+          <span class="nav__icon material-symbols-outlined">bar_chart</span>
+          <span class="nav__text">چارت‌ها</span>
+        </a>
+
+        <a class="nav__item" href="#genres" data-route="genres">
+          <span class="nav__icon material-symbols-outlined">graphic_eq</span>
+          <span class="nav__text">ژانرها</span>
+        </a>
+
+        <div class="nav__title mt">Library</div>
+
+        <a class="nav__item" href="#favorites" data-route="favorites">
+          <span class="nav__icon material-symbols-outlined">favorite</span>
+          <span class="nav__text">موردعلاقه‌ها</span>
+        </a>
+
+        <a class="nav__item" href="#myplaylists" data-route="myplaylists">
+          <span class="nav__icon material-symbols-outlined">library_music</span>
+          <span class="nav__text">پلی‌لیست‌های من</span>
+        </a>
+
+        <div class="nav__title mt">Modules</div>
+
+        <a class="nav__item" href="#users" data-route="users">
+          <span class="nav__icon material-symbols-outlined">account_circle</span>
+          <span class="nav__text">Users</span>
+        </a>
+
+        <a class="nav__item" href="#clubs" data-route="clubs">
+          <span class="nav__icon material-symbols-outlined">groups</span>
+          <span class="nav__text">Clubs</span>
+        </a>
+
+        <a class="nav__item" href="#songs" data-route="songs">
+          <span class="nav__icon material-symbols-outlined">music_note</span>
+          <span class="nav__text">Songs</span>
+        </a>
+
+        <a class="nav__item" href="#votes" data-route="votes">
+          <span class="nav__icon material-symbols-outlined">thumb_up</span>
+          <span class="nav__text">Votes</span>
+        </a>
+      </nav>
+
+      <div class="sidebar__footer">
+        <small>Beet Club v1</small>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <header class="topbar">
+        <div class="search">
+          <input id="searchInput" type="text" placeholder="جستجوی آهنگ/هنرمند..." />
+        </div>
+
+        <div class="actions">
+          <button class="btn">Download</button>
+        </div>
+      </header>
+
+      <section class="content">
+        <div class="content__title">
+          <h1 id="pageTitle">خانه</h1>
+          <p id="pageSubtitle">صفحه‌ها از پوشه pages لود می‌شوند.</p>
+        </div>
+
+        <div id="pageBody"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Player -->
+  <footer class="player">
+    <div class="player__left">
+      <img id="coverImg" class="cover" alt="cover" />
+      <div class="meta">
+        <div id="trackTitle" class="meta__title">—</div>
+        <div id="trackArtist" class="meta__artist">—</div>
+      </div>
+    </div>
+
+    <div class="player__center">
+      <div class="controls">
+        <button id="prevBtn" class="ctrl-btn" title="قبلی" aria-label="قبلی">
+          <span class="icon">⏮</span>
+        </button>
+
+        <button id="playBtn" class="ctrl-btn ctrl-btn--play" title="پخش/توقف" aria-label="پخش/توقف">
+          <span id="playIcon" class="icon">▶</span>
+        </button>
+
+        <button id="nextBtn" class="ctrl-btn" title="بعدی" aria-label="بعدی">
+          <span class="icon">⏭</span>
+        </button>
+      </div>
+
+      <div class="seek">
+        <span id="currentTime" class="time">00:00</span>
+        <input id="seekBar" type="range" min="0" max="100" value="0" />
+        <span id="duration" class="time">00:00</span>
+      </div>
+    </div>
+
+    <div class="player__right">
+      <div class="volume">
+        <span>🔊</span>
+        <input id="volumeBar" type="range" min="0" max="1" step="0.01" value="0.9" />
+      </div>
+    </div>
+
+    <audio id="audio"></audio>
+  </footer>
+
+  <!-- Auth Modal (Dissolve) -->
+  <div id="authModal" class="modal" aria-hidden="true">
+    <div class="modal__backdrop" data-close="true"></div>
+
+    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+      <button class="modal__close" id="closeAuthBtn" aria-label="بستن">×</button>
+
+      <div class="modal__tabs">
+        <button id="tabLogin" class="tab active" type="button">ورود</button>
+        <button id="tabSignup" class="tab" type="button">ثبت‌نام</button>
+      </div>
+
+      <!-- Login -->
+      <div id="panelLogin" class="panel active">
+        <h2 id="authTitle" class="modal__title">ورود</h2>
+
+        <label class="field">
+          <span>ایمیل</span>
+          <input id="loginEmail" type="email" placeholder="example@mail.com" />
+        </label>
+
+        <label class="field">
+          <span>رمز عبور</span>
+          <input id="loginPass" type="password" placeholder="******" />
+        </label>
+
+        <button id="loginBtn" class="btn btn--full">ورود</button>
+        <p class="hint" id="loginHint"></p>
+      </div>
+
+      <!-- Signup -->
+      <div id="panelSignup" class="panel">
+        <h2 class="modal__title">ثبت‌نام</h2>
+
+        <label class="field">
+          <span>ایمیل</span>
+          <input id="signupEmail" type="email" placeholder="example@mail.com" />
+        </label>
+
+        <label class="field">
+          <span>نام کاربری</span>
+          <input id="signupUser" type="text" placeholder="username" />
+        </label>
+
+        <label class="field">
+          <span>رمز عبور</span>
+          <input id="signupPass" type="password" placeholder="6-16 کاراکتر" />
+        </label>
+
+        <button id="signupBtn" class="btn btn--full">ثبت‌نام</button>
+        <p class="hint" id="signupHint"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

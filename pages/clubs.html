@@ -1,0 +1,21 @@
+<div class="grid">
+  <div class="card full">
+    <h3>Clubs</h3>
+    <p>ساخت کلاب، تولید/نمایش کد دعوت، عضویت با کد (نیاز به ورود).</p>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap; margin-top:10px;">
+      <input id="clubName" placeholder="نام کلاب" style="flex:1;min-width:240px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
+      <button id="createClubBtn" class="btn">ساخت</button>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap; margin-top:12px;">
+      <input id="inviteCode" placeholder="کد دعوت" style="flex:1;min-width:240px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
+      <button id="joinClubBtn" class="btn">عضویت</button>
+    </div>
+  </div>
+
+  <div class="card full">
+    <h3>کلاب‌های من</h3>
+    <div id="clubsList"></div>
+  </div>
+</div>

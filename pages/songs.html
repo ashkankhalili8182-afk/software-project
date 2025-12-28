@@ -1,0 +1,20 @@
+<div class="grid">
+  <div class="card full">
+    <h3>افزودن آهنگ</h3>
+    <p>مسیرها را مثل نمونه وارد کن: <b>img/covers/cover1.jpg</b> و <b>img/audio/song1.mp3</b></p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+      <input id="songTitle" placeholder="عنوان" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
+      <input id="songArtist" placeholder="هنرمند" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
+      <input id="songCover" placeholder="مسیر کاور (img/covers/...)" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
+      <input id="songSrc" placeholder="مسیر آهنگ (img/audio/...)" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
+    </div>
+
+    <button id="addSongBtn" class="btn" style="margin-top:12px;">افزودن</button>
+  </div>
+
+  <div class="card full">
+    <h3>لیست آهنگ‌ها</h3>
+    <div id="songsTableWrap"></div>
+  </div>
+</div>
