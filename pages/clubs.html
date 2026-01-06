@@ -1,21 +1,54 @@
-<div class="grid">
-  <div class="card full">
-    <h3>Clubs</h3>
-    <p>ساخت کلاب، تولید/نمایش کد دعوت، عضویت با کد (نیاز به ورود).</p>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Beet Club | کلاب‌ها</title>
 
-    <div style="display:flex;gap:10px;flex-wrap:wrap; margin-top:10px;">
-      <input id="clubName" placeholder="نام کلاب" style="flex:1;min-width:240px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
-      <button id="createClubBtn" class="btn">ساخت</button>
-    </div>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="../js/app.js" defer></script>
+</head>
 
-    <div style="display:flex;gap:10px;flex-wrap:wrap; margin-top:12px;">
-      <input id="inviteCode" placeholder="کد دعوت" style="flex:1;min-width:240px;padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
-      <button id="joinClubBtn" class="btn">عضویت</button>
-    </div>
-  </div>
+<div id="sidebarMount"></div>
+<div id="modalMount"></div>
+<div id="playerMount"></div>
 
-  <div class="card full">
-    <h3>کلاب‌های من</h3>
-    <div id="clubsList"></div>
-  </div>
-</div>
+<body class="app">
+  <div id="sidebarMount"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <form class="search" id="globalSearchForm" autocomplete="off">
+        <i class="bi bi-search search__icon"></i>
+        <input id="globalSearchInput" class="search__input" type="text" placeholder="جستجو در Beet Club..." />
+        <button id="globalSearchClear" class="search__clear" type="button" title="پاک کردن">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </form>
+
+      <div class="topbar__actions">
+        <button id="downloadTopBtn" class="pill pill--ghost">
+          <i class="bi bi-download"></i> دانلود
+        </button>
+      </div>
+    </header>
+
+    <section class="page">
+      <div class="page__head">
+        <h1 class="page__title">کلاب‌ها</h1>
+        <p class="page__sub">ایجاد کلاب، عضویت و کد دعوت اینجا میاد.</p>
+      </div>
+
+      <div class="grid">
+        <div class="card full">
+          <h3>Clubs</h3>
+          <p>فعلاً اسکلت صفحه آماده است.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="playerMount"></div>
+</body>
+</html>

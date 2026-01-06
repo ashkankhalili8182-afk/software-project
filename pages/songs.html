@@ -1,20 +1,55 @@
-<div class="grid">
-  <div class="card full">
-    <h3>افزودن آهنگ</h3>
-    <p>مسیرها را مثل نمونه وارد کن: <b>img/covers/cover1.jpg</b> و <b>img/audio/song1.mp3</b></p>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Beet Club | Songs</title>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
-      <input id="songTitle" placeholder="عنوان" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
-      <input id="songArtist" placeholder="هنرمند" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
-      <input id="songCover" placeholder="مسیر کاور (img/covers/...)" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
-      <input id="songSrc" placeholder="مسیر آهنگ (img/audio/...)" style="padding:12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text)">
-    </div>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="../js/app.js" defer></script>
+</head>
 
-    <button id="addSongBtn" class="btn" style="margin-top:12px;">افزودن</button>
-  </div>
+<div id="sidebarMount"></div>
+<div id="modalMount"></div>
+<div id="playerMount"></div>
 
-  <div class="card full">
-    <h3>لیست آهنگ‌ها</h3>
-    <div id="songsTableWrap"></div>
-  </div>
-</div>
+
+<body class="app">
+  <div id="sidebarMount"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <form class="search" id="globalSearchForm" autocomplete="off">
+        <i class="bi bi-search search__icon"></i>
+        <input id="globalSearchInput" class="search__input" type="text" placeholder="جستجو در Beet Club..." />
+        <button id="globalSearchClear" class="search__clear" type="button" title="پاک کردن">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </form>
+
+      <div class="topbar__actions">
+        <button id="downloadTopBtn" class="pill pill--ghost">
+          <i class="bi bi-download"></i> دانلود
+        </button>
+      </div>
+    </header>
+
+    <section class="page">
+      <div class="page__head">
+        <h1 class="page__title">Songs</h1>
+        <p class="page__sub">لیست آهنگ‌ها و پخش از طریق پلیر پایین صفحه.</p>
+      </div>
+
+      <div class="grid">
+        <div class="card full">
+          <h3>Songs</h3>
+          <p>بعداً لیست آهنگ‌ها رو اینجا می‌ریزیم.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="playerMount"></div>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<div class="modal" id="authModal" aria-hidden="true">
+  <div class="modal__backdrop" data-close="1"></div>
+  <div class="modal__panel">
+    <div class="modal__head">
+      <div class="modal__title"><i class="bi bi-person"></i> حساب کاربری</div>
+      <button class="iconX" data-close="1" title="بستن"><i class="bi bi-x-lg"></i></button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab is-active" data-tab="login">ورود</button>
+      <button class="tab" data-tab="signup">ثبت‌نام</button>
+      <button class="tab" data-tab="forgot">فراموشی رمز</button>
+    </div>
+
+    <div class="modal__body">
+      <div class="tabPane is-active" data-pane="login">
+        <label class="field"><span>نام کاربری</span><input id="loginUser" type="text"></label>
+        <label class="field"><span>رمز</span><input id="loginPass" type="password"></label>
+        <button id="doLogin" class="pill pill--solid w100">ورود</button>
+      </div>
+
+      <div class="tabPane" data-pane="signup">
+        <label class="field"><span>نام کاربری</span><input id="signupUser" type="text"></label>
+        <label class="field"><span>رمز</span><input id="signupPass" type="password"></label>
+        <button id="doSignup" class="pill pill--solid w100">ثبت‌نام</button>
+      </div>
+
+      <div class="tabPane" data-pane="forgot">
+        <label class="field"><span>نام کاربری</span><input id="forgotUser" type="text"></label>
+        <label class="field"><span>رمز جدید</span><input id="forgotNewPass" type="password"></label>
+        <button id="doResetPass" class="pill pill--solid w100">تغییر رمز</button>
+      </div>
+    </div>
+  </div>
+</div>

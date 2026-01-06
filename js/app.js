@@ -1,758 +1,749 @@
-/* =========================
-   Beet Club - SPA (pages/*)
-========================= */
+/* Beet Club - app.js (single file for all pages)
+   - Inject shared layout: sidebar + player + auth modal (optional)
+   - Global search (modal + search page)
+   - Player state persistence across page navigation (continues from same time)
+   - Auth (login/signup/forgot) works on ALL pages (after injection)
+*/
 
-const LS_KEY = "beetclub_db_v1";
+(() => {
+  // =======================
+  // Paths / Helpers
+  // =======================
+  const IN_PAGES = location.pathname.includes("/pages/");
+  const BASE = IN_PAGES ? "../" : "";
+  const DB_KEY = "beetclub_db_v1";
+  const PLAYER_STATE_KEY = "beetclub_player_state_v2";
 
-function loadDB() {
-  const raw = localStorage.getItem(LS_KEY);
-  if (raw) return JSON.parse(raw);
+  const $ = (id) => document.getElementById(id);
 
-  const db = {
-    session: { userId: null },
-    users: [],
-    clubs: [],
-    votes: {},      // votes[songId] = { [userId]: true }
-    favorites: {},  // favorites[userId] = { [songId]: true }
-    songs: [
-  {
-    id: "s1",
-    title: "song1",
-    artist: "Beet Club",
-    cover: "covers/cover1.jpg",
-    src: "audio/song1.mp3",
-    createdAt: Date.now() - 1000 * 60 * 60 * 12,
-    voteCount: 0
-  },
-  {
-    id: "s2",
-    title: "song2",
-    artist: "Beet Club",
-    cover: "covers/cover2.jpg",
-    src: "audio/song2.mp3",
-    createdAt: Date.now() - 1000 * 60 * 60 * 2,
-    voteCount: 0
-  },
-],
-
-  };
-  localStorage.setItem(LS_KEY, JSON.stringify(db));
-  return db;
-}
-
-function saveDB() {
-  localStorage.setItem(LS_KEY, JSON.stringify(db));
-}
-
-let db = loadDB();
-
-function uid(prefix="id") {
-  return `${prefix}_${Math.random().toString(16).slice(2)}_${Date.now()}`;
-}
-
-function getCurrentUser() {
-  return db.users.find(u => u.id === db.session.userId) || null;
-}
-
-function requireLogin() {
-  const u = getCurrentUser();
-  if (!u) throw new Error("برای این کار باید وارد حساب شوید.");
-  return u;
-}
-
-/* =========================
-   Elements
-========================= */
-const els = {
-  pageTitle: document.getElementById("pageTitle"),
-  pageSubtitle: document.getElementById("pageSubtitle"),
-  pageBody: document.getElementById("pageBody"),
-  search: document.getElementById("searchInput"),
-  nav: document.getElementById("sidebarNav"),
-
-  openAuthBtn: document.getElementById("openAuthBtn"),
-  authModal: document.getElementById("authModal"),
-  closeAuthBtn: document.getElementById("closeAuthBtn"),
-  tabLogin: document.getElementById("tabLogin"),
-  tabSignup: document.getElementById("tabSignup"),
-  panelLogin: document.getElementById("panelLogin"),
-  panelSignup: document.getElementById("panelSignup"),
-
-  loginEmail: document.getElementById("loginEmail"),
-  loginPass: document.getElementById("loginPass"),
-  loginBtn: document.getElementById("loginBtn"),
-  loginHint: document.getElementById("loginHint"),
-
-  signupEmail: document.getElementById("signupEmail"),
-  signupUser: document.getElementById("signupUser"),
-  signupPass: document.getElementById("signupPass"),
-  signupBtn: document.getElementById("signupBtn"),
-  signupHint: document.getElementById("signupHint"),
-
-  userBadge: document.getElementById("userBadge"),
-  userName: document.getElementById("userName"),
-  logoutBtn: document.getElementById("logoutBtn"),
-
-  // Player
-  audio: document.getElementById("audio"),
-  cover: document.getElementById("coverImg"),
-  title: document.getElementById("trackTitle"),
-  artist: document.getElementById("trackArtist"),
-  play: document.getElementById("playBtn"),
-  playIcon: document.getElementById("playIcon"),
-  prev: document.getElementById("prevBtn"),
-  next: document.getElementById("nextBtn"),
-  seek: document.getElementById("seekBar"),
-  currentTime: document.getElementById("currentTime"),
-  duration: document.getElementById("duration"),
-  volume: document.getElementById("volumeBar"),
-};
-
-let state = {
-  currentRoute: "home",
-  filteredSongs: [],
-  currentIndex: 0,
-  isPlaying: false,
-};
-
-/* =========================
-   Sidebar active
-========================= */
-function setActiveNav(route) {
-  const items = els.nav.querySelectorAll(".nav__item");
-  items.forEach(a => a.classList.toggle("active", a.dataset.route === route));
-}
-
-/* =========================
-   Modal Dissolve
-========================= */
-function openModal() {
-  els.authModal.classList.add("is-open");
-  els.authModal.setAttribute("aria-hidden", "false");
-}
-
-function closeModal() {
-  els.authModal.classList.remove("is-open");
-  els.authModal.setAttribute("aria-hidden", "true");
-  els.loginHint.textContent = "";
-  els.signupHint.textContent = "";
-}
-
-function setTab(which) {
-  const isLogin = which === "login";
-  els.tabLogin.classList.toggle("active", isLogin);
-  els.tabSignup.classList.toggle("active", !isLogin);
-  els.panelLogin.classList.toggle("active", isLogin);
-  els.panelSignup.classList.toggle("active", !isLogin);
-}
-
-els.openAuthBtn.addEventListener("click", () => {
-  setTab("login");
-  openModal();
-});
-els.closeAuthBtn.addEventListener("click", closeModal);
-els.authModal.addEventListener("click", (e) => {
-  if (e.target?.dataset?.close === "true") closeModal();
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && els.authModal.classList.contains("is-open")) closeModal();
-});
-els.tabLogin.addEventListener("click", () => setTab("login"));
-els.tabSignup.addEventListener("click", () => setTab("signup"));
-
-/* =========================
-   Users module (front-only)
-========================= */
-function hashPass(p) {
-  return btoa(unescape(encodeURIComponent(p)));
-}
-
-function signup() {
-  const email = (els.signupEmail.value || "").trim().toLowerCase();
-  const username = (els.signupUser.value || "").trim();
-  const pass = (els.signupPass.value || "").trim();
-
-  if (!email || !username || !pass) {
-    els.signupHint.textContent = "همه فیلدها الزامی است.";
-    return;
-  }
-  if (pass.length < 6 || pass.length > 16) {
-    els.signupHint.textContent = "رمز باید بین 6 تا 16 کاراکتر باشد.";
-    return;
-  }
-  const exists = db.users.some(u => u.email === email || u.username === username);
-  if (exists) {
-    els.signupHint.textContent = "ایمیل یا نام کاربری قبلاً ثبت شده.";
-    return;
+  function withBase(p) {
+    if (!p) return p;
+    if (p.startsWith("http") || p.startsWith("data:") || p.startsWith("#") || p.startsWith("/")) return p;
+    if (p.startsWith(BASE)) return p;
+    return BASE + p;
   }
 
-  const user = { id: uid("u"), email, username, pass: hashPass(pass), createdAt: Date.now() };
-  db.users.push(user);
-  db.session.userId = user.id;
-  saveDB();
-  updateUserUI();
-  closeModal();
-  location.hash = "#users";
-}
-
-function login() {
-  const email = (els.loginEmail.value || "").trim().toLowerCase();
-  const pass = (els.loginPass.value || "").trim();
-
-  const user = db.users.find(u => u.email === email && u.pass === hashPass(pass));
-  if (!user) {
-    els.loginHint.textContent = "ایمیل یا رمز اشتباه است.";
-    return;
+  async function safeFetchText(url) {
+    try {
+      const res = await fetch(url, { cache: "no-cache" });
+      if (!res.ok) return "";
+      return await res.text();
+    } catch {
+      return "";
+    }
   }
 
-  db.session.userId = user.id;
-  saveDB();
-  updateUserUI();
-  closeModal();
-  location.hash = "#users";
-}
-
-function logout() {
-  db.session.userId = null;
-  saveDB();
-  updateUserUI();
-  route();
-}
-
-els.signupBtn.addEventListener("click", signup);
-els.loginBtn.addEventListener("click", login);
-els.logoutBtn.addEventListener("click", logout);
-
-function updateUserUI() {
-  const u = getCurrentUser();
-  if (u) {
-    els.openAuthBtn.classList.add("hidden");
-    els.userBadge.classList.remove("hidden");
-    els.userName.textContent = `سلام، ${u.username}`;
-  } else {
-    els.openAuthBtn.classList.remove("hidden");
-    els.userBadge.classList.add("hidden");
-    els.userName.textContent = "";
+  // =======================
+  // DB
+  // =======================
+  function loadDB() {
+    try {
+      const raw = localStorage.getItem(DB_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   }
-}
 
-/* =========================
-   Pages loader (pages/*.html)
-========================= */
-async function loadPage(routeName) {
-  try {
-    const res = await fetch(`pages/${routeName}.html`, { cache: "no-store" });
-    if (!res.ok) throw new Error("not found");
-    els.pageBody.innerHTML = await res.text();
-  } catch {
-    els.pageBody.innerHTML = `
-      <div class="grid">
-        <div class="card full">
-          <h3>صفحه پیدا نشد</h3>
-          <p>فایل <b>pages/${routeName}.html</b> وجود ندارد.</p>
-        </div>
-      </div>
-    `;
+  function saveDB(db) {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
   }
-}
 
-function updateTitles(routeName) {
-  const map = {
-    home: ["خانه", "صفحه اصلی بیت‌کلاب"],
-    trending: ["ترندینگ", "مرتب‌سازی بر اساس Votes"],
-    new: ["جدید", "جدیدترین آهنگ‌ها"],
-    artists: ["هنرمندان", "بعداً کامل می‌کنیم"],
-    videos: ["ویدیوها", "بعداً کامل می‌کنیم"],
-    playlists: ["پلی‌لیست‌ها", "بعداً کامل می‌کنیم"],
-    charts: ["چارت‌ها", "بعداً کامل می‌کنیم"],
-    genres: ["ژانرها", "بعداً کامل می‌کنیم"],
-    favorites: ["موردعلاقه‌ها", "آهنگ‌های ذخیره‌شده"],
-    myplaylists: ["پلی‌لیست‌های من", "بعداً کامل می‌کنیم"],
-    users: ["Users", "ثبت‌نام / ورود / نشست کاربر"],
-    clubs: ["Clubs", "ساخت کلاب / کد دعوت / عضویت"],
-    songs: ["Songs", "افزودن / حذف / لیست آهنگ‌ها"],
-    votes: ["Votes", "رای مثبت / جلوگیری از رای تکراری"],
-  };
-  const [t, s] = map[routeName] || ["Beet Club", ""];
-  els.pageTitle.textContent = t;
-  els.pageSubtitle.textContent = s;
-}
+  function ensureDB() {
+    let db = loadDB();
+    if (!db) {
+      db = {
+        users: {}, // users[username] = { password }
+        session: { user: null },
+        favorites: {}, // favorites[user] = { [songId]: true }
+        votes: {}, // votes[songId] = number
+        songs: [
+          {
+            id: "s1",
+            title: "song1",
+            artist: "Beet Club",
+            cover: "covers/cover1.jpg",
+            src: "audio/song1.mp3",
+            createdAt: Date.now() - 1000 * 60 * 60 * 12,
+          },
+          {
+            id: "s2",
+            title: "song2",
+            artist: "Beet Club",
+            cover: "covers/cover2.jpg",
+            src: "audio/song2.mp3",
+            createdAt: Date.now() - 1000 * 60 * 60 * 2,
+          },
+        ],
+        player: { currentSongId: "s1", repeat: false },
+      };
+      saveDB(db);
+    } else {
+      // اگر نسخه قدیمی بود و songs نداشت، اضافه کن
+      if (!Array.isArray(db.songs)) db.songs = [];
+      if (!db.player) db.player = { currentSongId: (db.songs[0] && db.songs[0].id) || "s1", repeat: false };
+      if (!db.session) db.session = { user: null };
+      if (!db.users) db.users = {};
+      if (!db.favorites) db.favorites = {};
+      saveDB(db);
+    }
+    return db;
+  }
 
-/* =========================
-   Songs / Votes / Favorites helpers
-========================= */
-function isFavorite(songId) {
-  const u = getCurrentUser();
-  if (!u) return false;
-  return !!db.favorites[u.id]?.[songId];
-}
+  const db = ensureDB();
 
-function toggleFavorite(songId) {
-  const u = requireLogin();
-  db.favorites[u.id] = db.favorites[u.id] || {};
-  db.favorites[u.id][songId] = !db.favorites[u.id][songId];
-  saveDB();
-}
+  // =======================
+  // Shared Layout Injection
+  // نیاز: هر صفحه این 3 تا div رو داشته باشه:
+  // <div id="sidebarMount"></div>
+  // <div id="modalMount"></div>
+  // <div id="playerMount"></div>
+  // =======================
+  async function injectSharedLayout() {
+    const sidebarMount = $("sidebarMount");
+    const playerMount = $("playerMount");
+    const modalMount = $("modalMount");
 
-function vote(songId) {
-  const u = requireLogin();
-  db.votes[songId] = db.votes[songId] || {};
-  if (db.votes[songId][u.id]) throw new Error("شما قبلاً رأی داده‌اید.");
+    // sidebar
+    if (sidebarMount) {
+      const sb = await safeFetchText(withBase("sidebar.html"));
+      if (sb) sidebarMount.innerHTML = sb;
+    }
 
-  db.votes[songId][u.id] = true;
-  const song = db.songs.find(s => s.id === songId);
-  if (song) song.voteCount = (song.voteCount || 0) + 1;
-  saveDB();
-}
+    // player
+    if (playerMount) {
+      const pl = await safeFetchText(withBase("player.html"));
+      if (pl) playerMount.innerHTML = pl;
+    }
 
-function addSong({ title, artist, src, cover }) {
-  requireLogin();
-  if (!title || !artist || !src || !cover) throw new Error("همه فیلدها الزامی است.");
+    // auth modal (optional but recommended)
+    if (modalMount) {
+      const auth = await safeFetchText(withBase("auth.html"));
+      if (auth) modalMount.innerHTML = auth;
+    }
 
-  db.songs.unshift({
-    id: uid("s"),
-    title,
-    artist,
-    src,
-    cover,
-    createdAt: Date.now(),
-    voteCount: 0
-  });
-  saveDB();
-}
+    // Fix sidebar links to not create "/pages/pages/..."
+    document.querySelectorAll(".nav__item").forEach((a) => {
+      // اگر data-href داری، بهترین حالته:
+      const dh = a.getAttribute("data-href");
+      if (dh) {
+        a.setAttribute("href", withBase(dh));
+        return;
+      }
 
-function removeSong(songId) {
-  requireLogin();
-  db.songs = db.songs.filter(s => s.id !== songId);
-  delete db.votes[songId];
-  saveDB();
-}
+      // اگر href داری:
+      const h = a.getAttribute("href") || "";
+      if (!h || h.startsWith("http") || h.startsWith("#") || h.startsWith("mailto:")) return;
 
-function renderSongsTable(songs, opts = {}) {
-  const {
-    showVote = true,
-    showFav = true,
-    showDelete = false,
-    showTime = false,
-  } = opts;
+      // اگر داخل pages هستیم و لینک با "pages/" شروع میشه => حذفش کن
+      // مثال: pages/artists.html در صفحه داخل /pages/ میشه /pages/pages/...
+      if (IN_PAGES && h.startsWith("pages/")) {
+        a.setAttribute("href", "./" + h.replace(/^pages\//, ""));
+        return;
+      }
 
-  const rows = songs.map((s, i) => {
-    const voteCount = s.voteCount || 0;
-    const fav = isFavorite(s.id);
-    return `
-      <div class="row" data-song="${s.id}">
-        <div>${i + 1}</div>
-        <div class="cell-title">
-          <img class="thumb" src="${s.cover}" alt="cover"/>
-          <div class="title-wrap">
-            <div class="song-title">${s.title}</div>
-            <div class="song-sub">${s.artist}</div>
-          </div>
-        </div>
-        <div>${s.artist}</div>
-        <div class="t-end">${showTime ? "--:--" : (showVote ? voteCount : "--")}</div>
-        <div class="t-end">
-          ${showVote ? `<button class="small-btn" data-action="vote" data-id="${s.id}">رای 👍</button>` : ""}
-          ${showFav ? `<button class="small-btn" data-action="fav" data-id="${s.id}">${fav ? "★" : "☆"}</button>` : ""}
-          ${showDelete ? `<button class="small-btn danger" data-action="del" data-id="${s.id}">حذف</button>` : ""}
-        </div>
-      </div>
-    `;
-  }).join("");
+      // اگر داخل pages هستیم و لینک نسبی ساده است، همین بمونه
+      // اگر داخل pages هستیم و لینک به index.html میره، باید ../index.html بشه
+      if (IN_PAGES && h === "index.html") {
+        a.setAttribute("href", "../index.html");
+        return;
+      }
 
-  return `
-    <div class="table">
-      <div class="table__head">
-        <div>#</div>
-        <div>عنوان</div>
-        <div>هنرمند</div>
-        <div class="t-end">${showTime ? "زمان" : (showVote ? "Votes" : "--")}</div>
-        <div class="t-end">عملیات</div>
-      </div>
-      <div class="table__body">
-        ${rows || `<div style="padding:14px;color:var(--muted)">چیزی برای نمایش نیست.</div>`}
-      </div>
-    </div>
-  `;
-}
-
-function wireTable(container) {
-  if (!container) return;
-
-  // play row click
-  container.querySelectorAll(".row").forEach(r => {
-    r.addEventListener("click", (e) => {
-      const act = e.target?.dataset?.action;
-      if (act) return;
-      const id = r.dataset.song;
-      playById(id);
-      container.querySelectorAll(".row").forEach(x => x.classList.remove("active"));
-      r.classList.add("active");
+      // اگر در ریشه هستیم و لینک به فایل‌های داخل pages است ولی بدون pages/ نوشته شده
+      // اینجا کاری نمی‌کنیم چون معلوم نیست ساختارش چیه.
     });
-  });
 
-  // vote
-  container.querySelectorAll("button[data-action='vote']").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const id = btn.dataset.id;
-      try { vote(id); route(); } catch (err) { alert(err.message); }
+    // Active menu item
+    const cur = location.pathname.split("/").pop();
+    document.querySelectorAll(".nav__item").forEach((a) => {
+      const h = (a.getAttribute("href") || "").split("/").pop();
+      a.classList.toggle("is-active", h === cur);
     });
-  });
+  }
 
-  // fav
-  container.querySelectorAll("button[data-action='fav']").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const id = btn.dataset.id;
-      try { toggleFavorite(id); route(); } catch (err) { alert(err.message); }
+  // =======================
+  // Modal Helpers
+  // =======================
+  function openModal(id) {
+    const m = $(id);
+    if (!m) return;
+    m.classList.add("is-open");
+    m.setAttribute("aria-hidden", "false");
+  }
+
+  function closeModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.remove("is-open");
+    modalEl.setAttribute("aria-hidden", "true");
+  }
+
+  function bindGlobalModalClose() {
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      if (!t) return;
+      const closeBtn = t.closest("[data-close]");
+      if (!closeBtn) return;
+      const modal = closeBtn.closest(".modal");
+      closeModal(modal);
     });
-  });
 
-  // delete
-  container.querySelectorAll("button[data-action='del']").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const id = btn.dataset.id;
-      if (confirm("حذف شود؟")) {
-        try { removeSong(id); route(); } catch (err) { alert(err.message); }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal.is-open").forEach(closeModal);
       }
     });
-  });
-}
-
-/* =========================
-   Clubs
-========================= */
-function makeInviteCode() {
-  return Math.random().toString(36).slice(2, 8).toUpperCase();
-}
-function createClub(name) {
-  const u = requireLogin();
-  const club = {
-    id: uid("c"),
-    name,
-    inviteCode: makeInviteCode(),
-    ownerId: u.id,
-    members: [u.id],
-    createdAt: Date.now(),
-  };
-  db.clubs.push(club);
-  saveDB();
-}
-function joinClubByCode(code) {
-  const u = requireLogin();
-  const club = db.clubs.find(c => c.inviteCode === code);
-  if (!club) throw new Error("کد دعوت معتبر نیست.");
-  if (!club.members.includes(u.id)) {
-    club.members.push(u.id);
-    saveDB();
-  }
-}
-
-/* =========================
-   Player
-========================= */
-function formatTime(sec) {
-  if (!Number.isFinite(sec)) return "00:00";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
-}
-
-function setPlayingUI(on) {
-  state.isPlaying = on;
-  els.playIcon.textContent = on ? "⏸" : "▶";
-  els.play.classList.toggle("playing", on);
-}
-
-function getSongIndexById(songId) {
-  return state.filteredSongs.findIndex(s => s.id === songId);
-}
-
-function loadSongAt(index, autoplay=false) {
-  if (!state.filteredSongs.length) return;
-  state.currentIndex = Math.max(0, Math.min(index, state.filteredSongs.length - 1));
-  const song = state.filteredSongs[state.currentIndex];
-
-  els.audio.src = song.src;
-  els.cover.src = song.cover;
-  els.title.textContent = song.title;
-  els.artist.textContent = song.artist;
-
-  els.seek.value = 0;
-  els.currentTime.textContent = "00:00";
-  els.duration.textContent = "00:00";
-
-  localStorage.setItem("lastSongId", song.id);
-
-  if (autoplay) play();
-}
-
-function playById(songId) {
-  state.filteredSongs = db.songs.slice(); // always play from full list by default
-  const idx = db.songs.findIndex(s => s.id === songId);
-  if (idx !== -1) loadSongAt(idx, true);
-}
-
-function play() {
-  if (!els.audio.src) return;
-  els.audio.play()
-    .then(() => setPlayingUI(true))
-    .catch(() => setPlayingUI(false));
-}
-function pause() {
-  els.audio.pause();
-  setPlayingUI(false);
-}
-function togglePlay() {
-  state.isPlaying ? pause() : play();
-}
-function next() {
-  if (!state.filteredSongs.length) return;
-  const n = (state.currentIndex + 1) % state.filteredSongs.length;
-  loadSongAt(n, true);
-}
-function prev() {
-  if (!state.filteredSongs.length) return;
-  const p = (state.currentIndex - 1 + state.filteredSongs.length) % state.filteredSongs.length;
-  loadSongAt(p, true);
-}
-
-els.play.addEventListener("click", togglePlay);
-els.next.addEventListener("click", next);
-els.prev.addEventListener("click", prev);
-
-els.volume.addEventListener("input", (e) => {
-  els.audio.volume = Number(e.target.value);
-  localStorage.setItem("volume", String(els.audio.volume));
-});
-
-els.audio.addEventListener("loadedmetadata", () => {
-  els.duration.textContent = formatTime(els.audio.duration);
-});
-els.audio.addEventListener("timeupdate", () => {
-  const cur = els.audio.currentTime;
-  const dur = els.audio.duration || 1;
-  els.currentTime.textContent = formatTime(cur);
-  els.seek.value = String(Math.floor((cur / dur) * 100));
-});
-els.seek.addEventListener("input", (e) => {
-  const dur = els.audio.duration || 0;
-  const pct = Number(e.target.value) / 100;
-  els.audio.currentTime = dur * pct;
-});
-els.audio.addEventListener("ended", next);
-
-/* =========================
-   Wire pages (after load)
-========================= */
-function enableSearchIfNeeded(routeName) {
-  const songRoutes = new Set(["trending","new","votes","songs","favorites"]);
-  els.search.disabled = !songRoutes.has(routeName);
-  els.search.value = "";
-  els.search.placeholder = songRoutes.has(routeName) ? "جستجوی آهنگ/هنرمند..." : "در این صفحه جستجو نداریم";
-}
-
-function wirePage(routeName) {
-  // HOME
-  if (routeName === "home") {
-    const u = getCurrentUser();
-    const el = document.getElementById("homeStatus");
-    if (el) el.textContent = u ? `وارد شده‌ای: ${u.username}` : "وارد نشده‌ای. برای امکانات بیشتر وارد شو.";
-    return;
   }
 
-  // USERS
-  if (routeName === "users") {
-    const u = getCurrentUser();
-    const el = document.getElementById("usersStatus");
-    if (el) el.innerHTML = u ? `شما وارد هستید: <b>${u.username}</b> (${u.email})` : "وارد نیستید. از دکمه ورود/ثبت‌نام استفاده کنید.";
-    return;
+  // =======================
+  // AUTH (login/signup/forgot) - works on ALL pages
+  // =======================
+  function bindAuth() {
+    const openLogin = $("openLogin");
+    const openSignup = $("openSignup");
+    const authModal = $("authModal");
+
+    if (!authModal) return;
+
+    function setAuthTab(tabName) {
+      document.querySelectorAll(".tab").forEach((b) =>
+        b.classList.toggle("is-active", b.dataset.tab === tabName)
+      );
+      document.querySelectorAll(".tabPane").forEach((p) =>
+        p.classList.toggle("is-active", p.dataset.pane === tabName)
+      );
+    }
+
+    // فقط کلیک (نه hover)
+    openLogin?.addEventListener("click", () => {
+      setAuthTab("login");
+      openModal("authModal");
+    });
+
+    openSignup?.addEventListener("click", () => {
+      setAuthTab("signup");
+      openModal("authModal");
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => setAuthTab(btn.dataset.tab));
+    });
+
+    function setUserStatusUI() {
+      const el = $("userStatus");
+      if (!el) return;
+      const u = db.session.user;
+      el.textContent = u ? `وارد شده‌ای: ${u}` : "وارد نشده‌ای.";
+    }
+    setUserStatusUI();
+
+    $("doSignup")?.addEventListener("click", () => {
+      const u = $("signupUser")?.value?.trim();
+      const p = $("signupPass")?.value?.trim();
+      if (!u || !p) return alert("نام کاربری و رمز را وارد کن.");
+      if (db.users[u]) return alert("این نام کاربری قبلاً ثبت شده.");
+
+      db.users[u] = { password: p };
+      db.session.user = u;
+      if (!db.favorites[u]) db.favorites[u] = {};
+      saveDB(db);
+
+      setUserStatusUI();
+      closeModal(authModal);
+      alert("ثبت‌نام انجام شد ✅");
+    });
+
+    $("doLogin")?.addEventListener("click", () => {
+      const u = $("loginUser")?.value?.trim();
+      const p = $("loginPass")?.value?.trim();
+      if (!u || !p) return alert("نام کاربری و رمز را وارد کن.");
+      if (!db.users[u] || db.users[u].password !== p) return alert("نام کاربری یا رمز اشتباه است.");
+
+      db.session.user = u;
+      if (!db.favorites[u]) db.favorites[u] = {};
+      saveDB(db);
+
+      setUserStatusUI();
+      closeModal(authModal);
+      alert("خوش آمدی ✅");
+    });
+
+    // Forgot password (optional fields in auth.html)
+    $("doResetPass")?.addEventListener("click", () => {
+      const u = $("forgotUser")?.value?.trim();
+      const p = $("forgotNewPass")?.value?.trim();
+      if (!u || !p) return alert("نام کاربری و رمز جدید را وارد کن.");
+      if (!db.users[u]) return alert("این نام کاربری وجود ندارد.");
+
+      db.users[u].password = p;
+      saveDB(db);
+
+      alert("رمز با موفقیت تغییر کرد ✅");
+      setAuthTab("login");
+    });
   }
 
-  // CLUBS
-  if (routeName === "clubs") {
-    const listEl = document.getElementById("clubsList");
-    const u = getCurrentUser();
+  // =======================
+  // SEARCH (global modal + search page)
+  // =======================
+  const PAGES = [
+    { title: "خانه", url: IN_PAGES ? "../index.html" : "index.html", tag: "page" },
+    { title: "ترندینگ", url: IN_PAGES ? "./trending.html" : "pages/trending.html", tag: "page" },
+    { title: "جدید", url: IN_PAGES ? "./new.html" : "pages/new.html", tag: "page" },
+    { title: "هنرمندان", url: IN_PAGES ? "./artists.html" : "pages/artists.html", tag: "page" },
+    { title: "ویدیوها", url: IN_PAGES ? "./videos.html" : "pages/videos.html", tag: "page" },
+    { title: "پلی‌لیست‌ها", url: IN_PAGES ? "./playlists.html" : "pages/playlists.html", tag: "page" },
+    { title: "چارت‌ها", url: IN_PAGES ? "./charts.html" : "pages/charts.html", tag: "page" },
+    { title: "ژانرها", url: IN_PAGES ? "./genres.html" : "pages/genres.html", tag: "page" },
+    { title: "موردعلاقه‌ها", url: IN_PAGES ? "./favorites.html" : "pages/favorites.html", tag: "page" },
+    { title: "پلی‌لیست‌های من", url: IN_PAGES ? "./myplaylists.html" : "pages/myplaylists.html", tag: "page" },
+    { title: "کلاب‌ها", url: IN_PAGES ? "./clubs.html" : "pages/clubs.html", tag: "page" },
+    { title: "Users", url: IN_PAGES ? "./users.html" : "pages/users.html", tag: "module" },
+    { title: "Votes", url: IN_PAGES ? "./votes.html" : "pages/votes.html", tag: "module" },
+    { title: "Songs", url: IN_PAGES ? "./songs.html" : "pages/songs.html", tag: "module" },
+  ];
 
-    const myClubs = u ? db.clubs.filter(c => c.members.includes(u.id)) : [];
-    if (listEl) {
-      listEl.innerHTML = myClubs.map(c => `
-        <div class="card full" style="margin-top:10px;">
-          <h3>${c.name}</h3>
-          <p>Invite Code: <b>${c.inviteCode}</b> | اعضا: ${c.members.length}</p>
+  function resolveAsset(path) {
+    if (!path) return path;
+    if (path.startsWith("http") || path.startsWith("data:") || path.startsWith("/")) return path;
+    return withBase(path);
+  }
+
+  function bindSearch() {
+    // اگر صفحه سرچ/مودال سرچ توی HTML نباشه، بی‌خیال میشه
+    const searchForm = $("globalSearchForm");
+    const searchInput = $("globalSearchInput");
+    const searchClear = $("globalSearchClear");
+
+    const searchModal = $("searchModal");
+    const pagesBox = $("searchPagesResults");
+    const songsBox = $("searchSongsResults");
+    const openFull = $("openFullSearchPage");
+
+    function renderEmpty(box, text) {
+      if (!box) return;
+      box.innerHTML = `<div class="card"><p>${text}</p></div>`;
+    }
+
+    function renderPagesResults(q) {
+      if (!pagesBox) return;
+      const qq = q.toLowerCase();
+      const items = PAGES.filter((p) => p.title.toLowerCase().includes(qq)).slice(0, 8);
+      if (!items.length) return renderEmpty(pagesBox, "چیزی تو صفحات پیدا نشد.");
+      pagesBox.innerHTML = items
+        .map(
+          (p) => `
+          <div class="result" data-go="${p.url}">
+            <div class="result__left">
+              <div>
+                <div class="result__title">${p.title}</div>
+                <div class="result__sub">${p.tag}</div>
+              </div>
+            </div>
+            <div class="result__tag">باز کردن</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function renderSongsResults(q) {
+      if (!songsBox) return;
+      const qq = q.toLowerCase();
+      const items = db.songs
+        .filter((s) => (s.title + " " + s.artist).toLowerCase().includes(qq))
+        .slice(0, 12);
+
+      if (!items.length) return renderEmpty(songsBox, "آهنگی پیدا نشد.");
+
+      songsBox.innerHTML = items
+        .map(
+          (s) => `
+          <div class="result" data-play="${s.id}">
+            <div class="result__left">
+              <img class="result__img" src="${resolveAsset(s.cover)}" alt="cover">
+              <div style="min-width:0">
+                <div class="result__title">${s.title}</div>
+                <div class="result__sub">${s.artist}</div>
+              </div>
+            </div>
+            <div class="result__tag">پخش</div>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function doSearch(q) {
+      const query = (q || "").trim();
+      if (!query) return;
+      renderPagesResults(query);
+      renderSongsResults(query);
+
+      if (openFull) {
+        openFull.href = (IN_PAGES ? "./search.html?q=" : "pages/search.html?q=") + encodeURIComponent(query);
+      }
+
+      if (searchModal) openModal("searchModal");
+    }
+
+    // Ctrl+K باز کردن
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (searchModal) openModal("searchModal");
+        searchInput?.focus();
+      }
+    });
+
+    // submit
+    searchForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      doSearch(searchInput?.value || "");
+    });
+
+    searchClear?.addEventListener("click", () => {
+      if (!searchInput) return;
+      searchInput.value = "";
+      searchInput.focus();
+    });
+
+    // click results
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest(".result");
+      if (!el) return;
+
+      const go = el.getAttribute("data-go");
+      const play = el.getAttribute("data-play");
+
+      if (go) {
+        location.href = go;
+        return;
+      }
+      if (play) {
+        window.playSongById?.(play);
+        const m = $("searchModal");
+        if (m) closeModal(m);
+        return;
+      }
+    });
+
+    // Enter روی input (اگر فرم نداشتی)
+    searchInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        doSearch(searchInput.value);
+      }
+    });
+  }
+
+  function renderSearchPage() {
+    const isSearch =
+      location.pathname.endsWith("/pages/search.html") ||
+      location.pathname.endsWith("/search.html") ||
+      location.pathname.endsWith("search.html");
+
+    if (!isSearch) return;
+
+    const params = new URLSearchParams(location.search);
+    const q = (params.get("q") || "").trim();
+
+    const box = document.querySelector("[data-search-page-results]");
+    const head = document.querySelector("[data-search-page-title]");
+    if (head) head.textContent = q ? `نتایج برای: ${q}` : "صفحه جستجو";
+    if (!box) return;
+
+    const items = q
+      ? db.songs.filter((s) => (s.title + " " + s.artist).toLowerCase().includes(q.toLowerCase()))
+      : db.songs;
+
+    box.innerHTML =
+      items
+        .map(
+          (s) => `
+      <div class="result" data-play="${s.id}">
+        <div class="result__left">
+          <img class="result__img" src="${resolveAsset(s.cover)}" alt="cover">
+          <div style="min-width:0">
+            <div class="result__title">${s.title}</div>
+            <div class="result__sub">${s.artist}</div>
+          </div>
         </div>
-      `).join("") || `<p style="color:var(--muted)">چیزی نیست.</p>`;
+        <div class="result__tag">پخش</div>
+      </div>
+    `
+        )
+        .join("") || `<div class="card"><p>چیزی پیدا نشد.</p></div>`;
+  }
+
+  // =======================
+  // PLAYER (persist across page change)
+  // =======================
+  function bindPlayer() {
+    const audio = $("audio");
+    if (!audio) return;
+
+    const playBtn = $("playBtn");
+    const playIcon = $("playIcon");
+    const prevBtn = $("prevBtn");
+    const nextBtn = $("nextBtn");
+    const seekBar = $("seekBar");
+    const volumeBar = $("volumeBar");
+    const currentTimeEl = $("currentTime");
+    const durationEl = $("duration");
+    const coverEl = $("playerCover");
+    const titleEl = $("playerTitle");
+    const artistEl = $("playerArtist");
+
+    const likeBtn = $("likeBtn");
+    const likeIcon = $("likeIcon");
+    const repeatBtn = $("repeatBtn");
+    const downloadBtn = $("downloadBtn");
+    const downloadTopBtn = $("downloadTopBtn");
+
+    function getSongById(id) {
+      return db.songs.find((s) => s.id === id) || db.songs[0];
     }
 
-    const createBtn = document.getElementById("createClubBtn");
-    const joinBtn = document.getElementById("joinClubBtn");
+    function fmt(t) {
+      if (!isFinite(t)) return "00:00";
+      const m = Math.floor(t / 60);
+      const s = Math.floor(t % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
 
-    if (createBtn) createBtn.onclick = () => {
+    function setPlayingUI(isPlaying) {
+      if (!playIcon || !playBtn) return;
+      playIcon.className = isPlaying ? "bi bi-pause-fill" : "bi bi-play-fill";
+      playBtn.classList.toggle("is-playing", isPlaying);
+    }
+
+    function updateLikeUI(songId) {
+      const u = db.session.user;
+      const liked = u && db.favorites[u] && db.favorites[u][songId];
+      likeBtn?.classList.toggle("is-liked", !!liked);
+      if (likeIcon) likeIcon.className = liked ? "bi bi-heart-fill" : "bi bi-heart";
+    }
+
+    function updateDownloadLinks(song) {
+      const src = resolveAsset(song.src);
+      const doDl = () => {
+        const a = document.createElement("a");
+        a.href = src;
+        a.download = (song.title || "song") + ".mp3";
+        a.click();
+      };
+      if (downloadBtn) downloadBtn.onclick = doDl;
+      if (downloadTopBtn) downloadTopBtn.onclick = doDl;
+    }
+
+    function loadSong(song) {
+      if (!song) return;
+      db.player.currentSongId = song.id;
+      saveDB(db);
+
+      audio.src = resolveAsset(song.src);
+      if (coverEl) coverEl.src = resolveAsset(song.cover);
+      if (titleEl) titleEl.textContent = song.title || "Unknown";
+      if (artistEl) artistEl.textContent = song.artist || "Unknown";
+
+      updateLikeUI(song.id);
+      updateDownloadLinks(song);
+    }
+
+    function savePlayerState(extra = {}) {
       try {
-        const name = (document.getElementById("clubName").value || "").trim();
-        if (!name) return alert("نام کلاب را وارد کنید.");
-        createClub(name);
-        db = loadDB();
-        route();
-      } catch (err) { alert(err.message); }
+        const st = {
+          songId: db.player.currentSongId,
+          time: audio.currentTime || 0,
+          wasPlaying: !audio.paused,
+          volume: audio.volume ?? 0.9,
+          ...extra,
+        };
+        localStorage.setItem(PLAYER_STATE_KEY, JSON.stringify(st));
+      } catch {}
+    }
+
+    function restorePlayerState() {
+      try {
+        const raw = localStorage.getItem(PLAYER_STATE_KEY);
+        if (!raw) {
+          loadSong(getSongById(db.player.currentSongId));
+          return;
+        }
+
+        const st = JSON.parse(raw);
+        const sid = st.songId;
+        const song = sid ? getSongById(sid) : getSongById(db.player.currentSongId);
+
+        loadSong(song);
+
+        if (typeof st.volume === "number") audio.volume = st.volume;
+
+        const t = Number(st.time || 0);
+        if (t > 0) {
+          const apply = () => {
+            audio.currentTime = Math.min(
+              t,
+              isFinite(audio.duration) ? Math.max(0, audio.duration - 0.2) : t
+            );
+            audio.removeEventListener("loadedmetadata", apply);
+          };
+          if (audio.readyState >= 1) apply();
+          else audio.addEventListener("loadedmetadata", apply);
+        }
+
+        if (st.wasPlaying) {
+          setTimeout(() => audio.play().catch(() => {}), 60);
+        }
+      } catch {
+        loadSong(getSongById(db.player.currentSongId));
+      }
+    }
+
+    // Public: search & pages can call this
+    window.playSongById = (id) => {
+      const s = getSongById(id);
+      loadSong(s);
+      audio.play().catch(() => {});
     };
 
-    if (joinBtn) joinBtn.onclick = () => {
-      try {
-        const code = (document.getElementById("inviteCode").value || "").trim().toUpperCase();
-        if (!code) return alert("کد دعوت را وارد کنید.");
-        joinClubByCode(code);
-        db = loadDB();
-        route();
-      } catch (err) { alert(err.message); }
-    };
-    return;
+    // INIT
+    restorePlayerState();
+
+    playBtn?.addEventListener("click", () => {
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    });
+
+    audio.addEventListener("play", () => {
+      setPlayingUI(true);
+      savePlayerState({ wasPlaying: true });
+    });
+
+    audio.addEventListener("pause", () => {
+      setPlayingUI(false);
+      savePlayerState({ wasPlaying: false });
+    });
+
+    nextBtn?.addEventListener("click", () => {
+      const i = db.songs.findIndex((s) => s.id === db.player.currentSongId);
+      const next = db.songs[(i + 1) % db.songs.length];
+      loadSong(next);
+      audio.play().catch(() => {});
+    });
+
+    prevBtn?.addEventListener("click", () => {
+      const i = db.songs.findIndex((s) => s.id === db.player.currentSongId);
+      const prev = db.songs[(i - 1 + db.songs.length) % db.songs.length];
+      loadSong(prev);
+      audio.play().catch(() => {});
+    });
+
+    audio.addEventListener("loadedmetadata", () => {
+      if (durationEl) durationEl.textContent = fmt(audio.duration);
+    });
+
+    let lastSave = 0;
+    audio.addEventListener("timeupdate", () => {
+      if (currentTimeEl) currentTimeEl.textContent = fmt(audio.currentTime);
+      if (audio.duration && seekBar) {
+        seekBar.value = String(Math.floor((audio.currentTime / audio.duration) * 100));
+      }
+
+      const now = Date.now();
+      if (now - lastSave > 600) {
+        savePlayerState();
+        lastSave = now;
+      }
+    });
+
+    seekBar?.addEventListener("input", () => {
+      if (!audio.duration) return;
+      const pct = Number(seekBar.value) / 100;
+      audio.currentTime = pct * audio.duration;
+      savePlayerState();
+    });
+
+    volumeBar?.addEventListener("input", () => {
+      audio.volume = Number(volumeBar.value);
+      savePlayerState();
+    });
+
+    audio.addEventListener("ended", () => {
+      if (db.player.repeat) {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      } else {
+        const i = db.songs.findIndex((s) => s.id === db.player.currentSongId);
+        const next = db.songs[(i + 1) % db.songs.length];
+        loadSong(next);
+        audio.play().catch(() => {});
+      }
+    });
+
+    repeatBtn?.addEventListener("click", () => {
+      db.player.repeat = !db.player.repeat;
+      saveDB(db);
+      repeatBtn.classList.toggle("is-liked", db.player.repeat);
+    });
+
+    likeBtn?.addEventListener("click", () => {
+      likeBtn.classList.remove("shake");
+      void likeBtn.offsetWidth;
+      likeBtn.classList.add("shake");
+
+      const u = db.session.user;
+      if (!u) {
+        alert("برای لایک باید وارد شوی.");
+        openModal("authModal");
+        return;
+      }
+      if (!db.favorites[u]) db.favorites[u] = {};
+
+      const sid = db.player.currentSongId;
+      if (db.favorites[u][sid]) delete db.favorites[u][sid];
+      else db.favorites[u][sid] = true;
+
+      saveDB(db);
+      updateLikeUI(sid);
+    });
+
+    window.addEventListener("beforeunload", () => {
+      savePlayerState();
+    });
   }
 
-  // SONGS MODULE
-  if (routeName === "songs") {
-    const wrap = document.getElementById("songsTableWrap");
-    if (wrap) {
-      wrap.innerHTML = renderSongsTable(db.songs, { showVote:true, showFav:true, showDelete:true });
-      wireTable(wrap);
-    }
+  // =======================
+  // Global: click elements to play
+  // =======================
+  function bindGlobalPlayClicks() {
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-play],[data-play-id]");
+      if (!el) return;
 
-    const addBtn = document.getElementById("addSongBtn");
-    if (addBtn) addBtn.onclick = () => {
-      try {
-        const title = (document.getElementById("songTitle").value || "").trim();
-        const artist = (document.getElementById("songArtist").value || "").trim();
-        const cover = (document.getElementById("songCover").value || "").trim();
-        const src = (document.getElementById("songSrc").value || "").trim();
-        addSong({ title, artist, src, cover });
-        db = loadDB();
-        route();
-      } catch (err) { alert(err.message); }
-    };
-    return;
+      const id = el.getAttribute("data-play") || el.getAttribute("data-play-id");
+      if (!id) return;
+
+      window.playSongById?.(id);
+    });
   }
 
-  // FAVORITES
-  if (routeName === "favorites") {
-    const wrap = document.getElementById("favoritesWrap");
-    const u = getCurrentUser();
-    if (!wrap) return;
+  // =======================
+  // BOOT
+  // =======================
+  document.addEventListener("DOMContentLoaded", async () => {
+    bindGlobalModalClose();
+    bindGlobalPlayClicks();
 
-    if (!u) {
-      wrap.innerHTML = `<div class="card full"><h3>نیاز به ورود</h3><p>برای دیدن موردعلاقه‌ها باید وارد شوید.</p></div>`;
-      return;
-    }
+    // 1) Inject first (so buttons exist on ALL pages)
+    await injectSharedLayout();
 
-    const favMap = db.favorites[u.id] || {};
-    const list = db.songs.filter(s => !!favMap[s.id]);
-    wrap.innerHTML = renderSongsTable(list, { showVote:true, showFav:true, showDelete:false });
-    wireTable(wrap);
-    return;
-  }
+    // 2) Then bind to injected elements
+    bindAuth();
+    bindSearch();
+    bindPlayer();
 
-  // TRENDING / NEW / VOTES
-  if (routeName === "trending" || routeName === "new" || routeName === "votes") {
-    const wrap = document.getElementById("songsTableWrap");
-    if (!wrap) return;
-
-    let songs = db.songs.slice();
-    if (routeName === "trending" || routeName === "votes") {
-      songs.sort((a,b) => (b.voteCount||0) - (a.voteCount||0));
-    } else {
-      songs.sort((a,b) => b.createdAt - a.createdAt);
-    }
-
-    wrap.innerHTML = renderSongsTable(songs, { showVote:true, showFav:true, showDelete:false });
-    wireTable(wrap);
-    return;
-  }
-}
-
-/* Search */
-els.search.addEventListener("input", () => {
-  const q = els.search.value.trim().toLowerCase();
-  const routeName = state.currentRoute;
-
-  const base = db.songs.slice();
-  const filtered = base.filter(s =>
-    s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)
-  );
-
-  // only on certain pages
-  if (!["trending","new","votes","songs","favorites"].includes(routeName)) return;
-
-  if (routeName === "favorites") {
-    const u = getCurrentUser();
-    if (!u) return;
-    const favMap = db.favorites[u.id] || {};
-    const list = filtered.filter(s => !!favMap[s.id]);
-    const wrap = document.getElementById("favoritesWrap");
-    if (wrap) {
-      wrap.innerHTML = renderSongsTable(list, { showVote:true, showFav:true, showDelete:false });
-      wireTable(wrap);
-    }
-    return;
-  }
-
-  const wrap = document.getElementById("songsTableWrap");
-  if (!wrap) return;
-
-  let songs = filtered;
-  if (routeName === "trending" || routeName === "votes") {
-    songs = filtered.sort((a,b) => (b.voteCount||0) - (a.voteCount||0));
-  } else if (routeName === "new") {
-    songs = filtered.sort((a,b) => b.createdAt - a.createdAt);
-  }
-
-  wrap.innerHTML = renderSongsTable(songs, { showVote:true, showFav:true, showDelete: routeName === "songs" });
-  wireTable(wrap);
-});
-
-/* =========================
-   Router
-========================= */
-async function route() {
-  db = loadDB();
-  updateUserUI();
-
-  const routeName = (location.hash || "#home").replace("#", "");
-  state.currentRoute = routeName;
-
-  setActiveNav(routeName);
-  enableSearchIfNeeded(routeName);
-  updateTitles(routeName);
-
-  await loadPage(routeName);
-  wirePage(routeName);
-}
-
-/* =========================
-   Init
-========================= */
-(function init(){
-  updateUserUI();
-
-  const vol = Number(localStorage.getItem("volume"));
-  if (Number.isFinite(vol)) {
-    els.audio.volume = vol;
-    els.volume.value = String(vol);
-  } else {
-    els.audio.volume = 0.9;
-  }
-
-  // init song list
-  state.filteredSongs = db.songs.slice();
-  const lastId = localStorage.getItem("lastSongId");
-  if (lastId) {
-    const idx = db.songs.findIndex(s => s.id === lastId);
-    if (idx !== -1) loadSongAt(idx, false);
-    else loadSongAt(0, false);
-  } else {
-    loadSongAt(0, false);
-  }
-
-  window.addEventListener("hashchange", route);
-  route();
+    // 3) Render search page if we are on it
+    renderSearchPage();
+  });
 })();

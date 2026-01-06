@@ -1,11 +1,55 @@
-<div class="grid">
-  <div class="card full">
-    <h3>Users</h3>
-    <p id="usersStatus">...</p>
-  </div>
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Beet Club | Users</title>
 
-  <div class="card full">
-    <h3>راهنما</h3>
-    <p>برای ورود/ثبت‌نام از دکمه سمت راست سایدبار استفاده کن. نشست کاربر در LocalStorage ذخیره می‌شود.</p>
-  </div>
-</div>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="../js/app.js" defer></script>
+</head>
+
+<div id="sidebarMount"></div>
+<div id="modalMount"></div>
+<div id="playerMount"></div>
+
+
+<body class="app">
+  <div id="sidebarMount"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <form class="search" id="globalSearchForm" autocomplete="off">
+        <i class="bi bi-search search__icon"></i>
+        <input id="globalSearchInput" class="search__input" type="text" placeholder="جستجو در Beet Club..." />
+        <button id="globalSearchClear" class="search__clear" type="button" title="پاک کردن">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </form>
+
+      <div class="topbar__actions">
+        <button id="downloadTopBtn" class="pill pill--ghost">
+          <i class="bi bi-download"></i> دانلود
+        </button>
+      </div>
+    </header>
+
+    <section class="page">
+      <div class="page__head">
+        <h1 class="page__title">Users</h1>
+        <p class="page__sub">مدیریت کاربران، نشست‌ها و ...</p>
+      </div>
+
+      <div class="grid">
+        <div class="card full">
+          <h3>Users</h3>
+          <p>فعلاً اسکلت صفحه آماده است.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="playerMount"></div>
+</body>
+</html>
