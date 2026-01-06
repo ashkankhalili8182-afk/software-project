@@ -1,11 +1,12 @@
 :root{
-  --bg:#07090b;
-  --panel: rgba(255,255,255,.06);
-  --panel2: rgba(255,255,255,.08);
-  --border: rgba(255,255,255,.10);
-  --text: rgba(255,255,255,.86);
-  --muted: rgba(255,255,255,.60);
-  --accent: #00e6d0;
+  --bg:#0b0d10;
+  --panel:#0f1217;
+  --panel2:#121722;
+  --text:#e9eef7;
+  --muted:#96a0b5;
+  --line:rgba(255,255,255,.08);
+  --accent:#2fe0d0;
+  --danger:#ff5f6d;
 }
 
 *{box-sizing:border-box}
@@ -517,8 +518,208 @@ body{
   --player-h: 92px; /* همون ارتفاع پلیر */
 }
 
-/* سایدبار: محتوا زیر پلیر نره */
-.sidebar{
-  padding-bottom: calc(var(--player-h) + 16px);
-  box-sizing: border-box;
+
+/* ===== MOBILE BOTTOM NAV (PRO) ===== */
+@media (max-width: 768px) {
+
+  .mobileNav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 64px;
+    background: linear-gradient(180deg, #020b0c, #010707);
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    border-top: 1px solid rgba(255,255,255,.08);
+    z-index: 100;
+  }
+
+  .mobileNav__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    color: #9aa;
+    font-size: 11px;
+    text-decoration: none;
+  }
+
+  .mobileNav__item i {
+    font-size: 20px;
+  }
+
+  .mobileNav__item:hover,
+  .mobileNav__item.is-active {
+    color: #22e0c7;
+  }
+}
+
+/* =========================
+   MOBILE UI (Music App Style)
+========================= */
+@media (max-width: 720px) {
+
+  body {
+    font-size: 14px;
+  }
+
+  /* ===== Sidebar ===== */
+  .sidebar {
+    width: 70px !important;
+    padding: 14px 8px !important;
+    background: linear-gradient(180deg, #050b0c, #020606);
+    border-left: 1px solid rgba(255,255,255,.05);
+  }
+
+  .brand__name,
+  .sidebar__sectionTitle,
+  .nav__text {
+    display: none !important;
+  }
+
+  .brand {
+    justify-content: center !important;
+    margin-bottom: 16px;
+  }
+
+  .brand__logo {
+    transform: scale(0.95);
+  }
+
+  .authRow {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .authRow .pill {
+    font-size: 10px;
+    padding: 6px 0;
+    border-radius: 10px;
+  }
+
+  .nav {
+    gap: 6px;
+  }
+
+  .nav__item {
+    justify-content: center;
+    padding: 10px 0;
+    border-radius: 14px;
+  }
+
+  .nav__icon {
+    font-size: 18px;
+  }
+
+  /* ===== Main ===== */
+  .main {
+    margin-right: 70px !important;
+    width: calc(100% - 70px) !important;
+  }
+
+  .page {
+    padding: 16px 14px 110px;
+  }
+
+  .page__title {
+    font-size: 20px;
+  }
+
+  .page__sub {
+    font-size: 13px;
+    opacity: .8;
+  }
+
+  .card {
+    border-radius: 18px;
+    padding: 14px;
+  }
+
+  /* ===== Topbar ===== */
+  .topbar {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .search {
+    border-radius: 16px;
+  }
+
+  .search__input {
+    font-size: 13px;
+  }
+
+  /* ===== Player (Music App Style) ===== */
+  .player {
+    height: 82px;
+    padding: 8px 12px;
+    background: linear-gradient(180deg, rgba(5,20,20,.98), rgba(2,10,10,1));
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(255,255,255,.08);
+  }
+
+  .player__left {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .player__cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    object-fit: cover;
+  }
+
+  .player__meta {
+    min-width: 0;
+  }
+
+  .player__title {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .player__artist {
+    font-size: 11px;
+    opacity: .7;
+  }
+
+  .player__center {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+  }
+
+  .player__controls {
+    gap: 10px;
+  }
+
+  .iconBtn,
+  .miniBtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .playBtn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .player__actions {
+    display: none;
+  }
+
+  .player__seek {
+    display: none;
+  }
+
+  .player__right {
+    display: none;
+  }
 }
